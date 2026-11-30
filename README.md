@@ -1,192 +1,125 @@
 # Bitcoin Z-Score Strategy
 
-A Python-based quantitative trading application that uses Bitcoin market data from the Coinbase API to identify statistically high and low price conditions using Z-Score analysis.
+This project is a Python desktop application that retrieves Bitcoin market data from Coinbase, generates trading recommendations based on Z-score analysis, and evaluates the historical performance and risk of the strategy through backtesting.
 
-The application combines **real-time Bitcoin price analysis**, **rule-based trading recommendations**, and a **historical backtesting module** with performance and risk metrics including Sharpe Ratio and Maximum Drawdown.
+## The Trading Strategy
 
-## Overview
+The idea behind the strategy is mean reversion (assuming that prices may tend to return towards their historical mean after significant deviations).
 
-The application evaluates the current Bitcoin price relative to its recent historical price distribution.
+To find these deviations, the application calculates a Z-score:
 
-A Z-Score is calculated as:
+**Z = (Current Price − Mean Price) / Standard Deviation**
 
-**Z-Score = (Current Price − Mean Price) / Standard Deviation**
+The mean and standard deviation are calculated using a rolling window of 24 hourly Bitcoin closing prices.
 
-The resulting value is used to determine whether the current Bitcoin price is relatively high, low, or within its recent historical range.
+| Z-Score     | Interpretation                                                  | Signal |
+| ----------- | --------------------------------------------------------------- | ------ |
+| Z < −1      | Price below its recent mean by more than one standard deviation | BUY    |
+| −1 ≤ Z ≤ +1 | Price within one standard deviation of its recent mean          | HOLD   |
+| Z > +1      | Price above its recent mean by more than one standard deviation | SELL   |
 
-### Signal Logic
-
-| Z-Score     | Interpretation                        | Trading Signal |
-| ----------- | ------------------------------------- | -------------- |
-| Z < -1      | Price significantly below recent mean | BUY            |
-| -1 ≤ Z ≤ +1 | Price within recent range             | HOLD           |
-| Z > +1      | Price significantly above recent mean | SELL           |
-
-The application allows the user to select either **BUY** or **SELL** analysis through a graphical user interface.
+These thresholds are used as trading rules rather than guarantees of future price movements.
 
 ## Real-Time Market Analysis
 
-The application retrieves live Bitcoin/USD market data using the Coinbase API.
+The application retrieves the current Bitcoin/USD spot price and recent historical prices through the Coinbase REST API.
 
-For the real-time analysis:
+Users can select BUY or SELL analysis through the graphical interface. The application then calculates the current Z-score and provides a recommendation based on the selected action and market conditions.
 
-* Current Bitcoin/USD spot price is retrieved from Coinbase.
-* The most recent 24 hourly closing prices are collected.
-* The rolling mean and standard deviation of these prices are calculated.
-* A Z-Score is calculated for the current market price.
-* The application generates a rule-based BUY, SELL, or HOLD recommendation.
-* Results are displayed directly in the graphical interface.
+To make the decision-making process transparent, the application shows both the current Bitcoin price and the calculated Z-score alongside each trading recommendation. This allows users to understand the logic behind the recommendation and helps verify that the statistical calculations and trading rules are working as expected.
 
-## Backtesting
+## Historical Backtesting
 
-The application also includes a historical backtesting module using daily Bitcoin/USD candle data.
+I included the backtesting module because I wanted users to see how well the strategy has actually performed before following its recommendations. For example, the application might suggest buying Bitcoin today, but the backtesting results might show that the same strategy has been losing money over the past 10 days. This gives users more insight into the strategy and helps them decide whether or not to act on its recommendations.
 
-The backtest:
+The model uses 264 hourly Bitcoin closing prices, with the first 24 observations used for the initial statistical window and the remaining 240 observations used for a 10-day simulation period.
 
-1. Retrieves historical daily Bitcoin prices from Coinbase.
-2. Uses a 7-day rolling window to calculate the mean and standard deviation.
-3. Calculates the Z-Score for each subsequent observation.
-4. Opens a simulated position when Z-Score falls below -1.
-5. Closes the position when Z-Score rises above +1.
-6. Tracks simulated profit and executed trades.
-7. Calculates risk-adjusted performance metrics.
+The simulation starts with an initial capital of $10,000 and follows these steps:
 
-The backtest uses an initial simulated capital of **$10,000**.
+1. Calculate the rolling mean and standard deviation of the previous 24 hourly prices.
+2. Calculate the Z-score for the past 240 hours.
+3. Open a position when the Z-score falls below −1 and no position is currently held.
+4. Calculate the fractional quantity of Bitcoin that can be purchased using the available capital.
+5. Update the portfolio value every hour based on the current Bitcoin price.
+6. Close the position when the Z-score rises above +1.
+7. Update the available capital based on the most recent profit and loss.
 
-## Performance Metrics
+## Evaluation
 
-The application calculates:
+Rather than looking at profit alone, I wanted to understand how much risk the strategy takes to generate its returns.
 
-### Total Profit
+The application calculates four performance metrics:
 
-The cumulative simulated profit and loss generated by the strategy.
+### Total Profit and Loss
+
+The difference between the final portfolio value and the initial capital, including both realised and unrealised profits and losses.
 
 ### Sharpe Ratio
 
-The Sharpe Ratio is calculated from the simulated daily portfolio returns and annualised using a factor of √365.
+A measure of risk-adjusted performance calculated using hourly portfolio returns.
+
+The ratio is annualised using a factor of √(365 × 24), assuming a zero risk-free rate.
 
 ### Maximum Drawdown
 
-Maximum Drawdown measures the largest percentage decline from a previous portfolio peak during the backtest.
+The largest percentage drop in portfolio value from a previous peak during the simulation.
 
 ### Executed Trades
 
-The application records the number of position entries and exits generated by the trading rules.
-
-## Technologies
-
-* Python
-* NumPy
-* Requests
-* PySide6
-* Qt Designer
-* Coinbase API
-* Statistical analysis
-* Financial time-series analysis
-* Quantitative trading
+The total number of simulated purchases and sales throughout the backtesting period.
 
 ## Application Architecture
 
-The application uses separate threads for market-data retrieval and backtesting so that network requests and calculations do not block the graphical user interface.
+The application was developed in Python using PySide6, with the graphical interface designed in Qt Designer.
 
-### Main Components
+I used separate threads for market-data retrieval and backtesting so that network requests and calculations could run in the background without freezing the interface.
 
-**`widget.py`**
+Communication between the background threads and the main application is handled using Qt signals.
 
-Contains the main application logic, including:
+The main components are:
 
-* Real-time market-data retrieval
-* Z-Score calculation
-* Trading signal generation
-* Historical backtesting
-* Sharpe Ratio calculation
-* Maximum Drawdown calculation
-* PySide6 GUI interaction
+- **PriceFetcherThread:** Retrieves live and historical market data, calculates statistical parameters, and generates the current Z-score.
+- **BacktestThread:** Simulates historical trading decisions, calculates portfolio values, and evaluates strategy performance.
+- **Widget:** Handles user interactions, manages background threads, and displays analysis and backtesting results.
 
-**`PriceFetcherThread`**
+## Libraries and Tools Used
 
-Retrieves current Bitcoin/USD price data and recent hourly candles from Coinbase and calculates the current Z-Score.
-
-**`BacktestThread`**
-
-Retrieves historical daily Bitcoin data and performs the rule-based backtest.
-
-**`ui_form.py`**
-
-Contains the Python implementation of the Qt Designer interface.
-
-**`form.ui`**
-
-Contains the graphical user-interface layout created using Qt Designer.
+- Python
+- NumPy
+- Requests
+- PySide6
+- Qt Designer
+- QThread and Qt Signals
+- Coinbase REST API
 
 ## Project Structure
 
-```text
-bitcoin-zscore-strategy/
-│
-├── widget.py
-├── ui_form.py
-├── form.ui
-├── requirements.txt
-├── pyproject.toml
-└── README.md
-```
+| File               | Description                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `widget.py`        | Main application logic, statistical calculations, backtesting, and GUI interaction |
+| `form.ui`          | Graphical interface layout designed using Qt Designer                              |
+| `ui_form.py`       | Automatically generated Python interface code from the Qt Designer UI file         |
+| `pyproject.toml`   | Project configuration                                                              |
+| `README.md`        | Project documentation                                                              |
 
 ## Running the Application
 
-Clone the repository and install the required Python dependencies:
+Install the required Python libraries if they are not already installed:
 
-```bash
-pip install -r requirements.txt
+```
+pip install numpy requests PySide6
 ```
 
-Then run:
+If `ui_form.py` is not available, generate it from the Qt Designer file:
 
-```bash
+```
+pyside6-uic form.ui -o ui_form.py
+```
+
+Then run the application:
+
+```
 python widget.py
 ```
 
-The application requires an active internet connection because Bitcoin market data is retrieved from the Coinbase API.
-
-## Limitations
-
-This project is intended as a quantitative modelling and research exercise rather than a live trading system.
-
-The current implementation does not account for:
-
-* Transaction costs
-* Slippage
-* Position sizing
-* Leverage
-* Short positions
-* Portfolio diversification
-* Out-of-sample testing
-* Walk-forward optimisation
-
-The historical backtest is based on a limited historical data window and should therefore not be interpreted as evidence of future trading performance.
-
-## Future Development
-
-Potential extensions include:
-
-* Longer historical backtesting periods
-* Transaction-cost and slippage modelling
-* Position-sizing methods
-* Parameter optimisation
-* Out-of-sample testing
-* Walk-forward analysis
-* Additional technical and statistical signals
-* Interactive performance charts
-* Portfolio-level risk analysis
-
-## Purpose
-
-This project was developed to gain practical experience in:
-
-* Statistical trading signals
-* Financial time-series analysis
-* Quantitative backtesting
-* Risk-adjusted performance evaluation
-* Python application development
-* API-based financial data retrieval
-* Graphical user-interface development
+You'll need an internet connection to retrieve market data from Coinbase.
