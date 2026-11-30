@@ -60,10 +60,10 @@ class BacktestThread(QThread):
 
     def run(self):
         try:
-            url = "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400"
+            url = "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600"
             headers = {"User-Agent": "QuantApp/1.0"}
             res = requests.get(url, headers=headers, timeout=5).json()
-            closes = np.array([candle[4] for candle in res[:30]][::-1])
+            closes = np.array([candle[4] for candle in res[:264]][::-1])
 
             position = 0
             entry_price = 0.0
@@ -73,8 +73,8 @@ class BacktestThread(QThread):
             initial_capital = 10000.0
             portfolio_values = [initial_capital]
 
-            for i in range(7, len(closes)):
-                window = closes[i - 7 : i]
+            for i in range(24, len(closes)):
+                window = closes[i - 24 : i]
                 mean = np.mean(window)
                 std = np.std(window)
                 current = closes[i]
@@ -86,14 +86,15 @@ class BacktestThread(QThread):
                     position = 1
                     entry_price = current
                     trades += 1
+                    quantity = (initial_capital + total_pnl) / entry_price
                 elif z > 1.0 and position == 1:
                     position = 0
-                    pnl = current - entry_price
+                    pnl = quantity* (current - entry_price)
                     total_pnl += pnl
                     trades += 1
 
                 if position == 1:
-                    current_portfolio = portfolio_values[-1] + (current - entry_price)
+                    current_portfolio = current*quantity
                 else:
                     current_portfolio = initial_capital + total_pnl
 
@@ -101,11 +102,11 @@ class BacktestThread(QThread):
 
 
             portfolio_arr = np.array(portfolio_values)
-            daily_returns = np.diff(portfolio_arr) / portfolio_arr[:-1]
+            hourly_returns = np.diff(portfolio_arr) / portfolio_arr[:-1]
 
-            std_return = np.std(daily_returns)
+            std_return = np.std(hourly_returns)
             if std_return > 0:
-                sharpe_ratio = (np.mean(daily_returns) / std_return) * np.sqrt(365)
+                sharpe_ratio = (np.mean(hourly_returns) / std_return) * np.sqrt(365*24)
             else:
                 sharpe_ratio = 0.0
 
@@ -114,9 +115,9 @@ class BacktestThread(QThread):
             max_drawdown = np.min(drawdowns) * 100
 
             payload = {
-                "pnl": total_pnl,
+                "pnl": portfolio_values[-1] - initial_capital,
                 "trades": trades,
-                "days": len(closes) - 7,
+                "days": 10,
                 "sharpe": sharpe_ratio,
                 "max_drawdown": max_drawdown,
             }
@@ -235,8 +236,12 @@ class Widget(QWidget):
         days = data["days"]
         sharpe = data["sharpe"]
         mdd = data["max_drawdown"]
-
-        status = "Profitable" if pnl >= 0 else "Unprofitable"
+        if pnl > 0:
+            status = "Profitable"
+        elif pnl < 0:
+            status = "Unprofitable"
+        else:
+            status = "Break-even"
         msg = (
             f"Number of Simulated Days: ({days} ):\n"
             f"• Total Profit: ${pnl:+,.2f} ({status})\n"
