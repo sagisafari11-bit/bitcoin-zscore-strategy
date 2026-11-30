@@ -48,10 +48,6 @@ The simulation starts with an initial capital of $10,000 and follows these steps
 6. Close the position when the Z-score rises above +1.
 7. Update the available capital based on the most recent profit and loss.
 
-## Evaluation
-<p align="center">
-  <img src="backtesting_results.png" width="60%">
-</p>
 Rather than looking at profit alone, I wanted to understand how much risk the strategy takes to generate its returns.
 
 The application calculates four performance metrics:
@@ -73,6 +69,9 @@ The largest percentage drop in portfolio value from a previous peak during the s
 ### Executed Trades
 
 The total number of simulated purchases and sales throughout the backtesting period.
+<p align="center">
+  <img src="backtesting_results.png" width="60%">
+</p>
 
 ## Application Architecture
 
