@@ -23,6 +23,10 @@ These thresholds are used as trading rules rather than guarantees of future pric
 ## Real-Time Market Analysis
 
 The application retrieves the current Bitcoin/USD spot price and recent historical prices through the Coinbase REST API.
+<p align="center">
+  <img src="sell_analysis.png" width="48%">
+  <img src="buy_analysis.png" width="48%">
+</p>
 
 Users can select BUY or SELL analysis through the graphical interface. The application then calculates the current Z-score and provides a recommendation based on the selected action and market conditions.
 
@@ -45,7 +49,9 @@ The simulation starts with an initial capital of $10,000 and follows these steps
 7. Update the available capital based on the most recent profit and loss.
 
 ## Evaluation
-
+<p align="center">
+  <img src="backtesting_results.png" width="60%">
+</p>
 Rather than looking at profit alone, I wanted to understand how much risk the strategy takes to generate its returns.
 
 The application calculates four performance metrics:
